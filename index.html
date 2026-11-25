@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C 和 Python 学习</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700&family=ZCOOL+KuaiLe&display=swap">
+<style>
+:root{--ink:#1d1f22;--paper:#f6f4ee;--sheet:#fffdf8;--line:#d9d4c7;--c:#1d7a55;--py:#9a5b00}
+@media (prefers-color-scheme:dark){:root{--ink:#ece8df;--paper:#16181b;--sheet:#1f2226;--line:#3a3d42;--c:#55d39b;--py:#f2b552}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--paper);color:var(--ink);font-family:"Noto Sans SC",system-ui,sans-serif;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:28px 28px;
+  display:grid;place-items:center;padding:24px 16px}
+main{width:min(720px,100%)}
+h1{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;font-size:clamp(34px,7vw,56px);margin:0 0 22px;line-height:1.1}
+.go{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+a{display:block;background:var(--sheet);border:2px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:22px 24px;color:var(--ink);text-decoration:none;transition:transform .12s,box-shadow .12s}
+a:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--ink)}
+a:active{transform:translate(3px,3px);box-shadow:3px 3px 0 var(--ink)}
+a b{display:block;font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;font-size:40px;line-height:1}
+a.c b{color:var(--c)}a.py b{color:var(--py)}
+a span{display:block;margin-top:10px;font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<h1>C 和 Python 学习</h1>
+<div class="go">
+<a class="c" href="c.html"><b>C 语言</b><span>18 关 · 考试范围 0～11 关</span></a>
+<a class="py" href="python.html"><b>Python</b><span>12 关</span></a>
+</div>
+</main>
+</body>
+</html>
