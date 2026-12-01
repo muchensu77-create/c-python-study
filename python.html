@@ -380,14 +380,19 @@ textarea.wr{width:100%;min-height:220px;font-family:var(--f-code);font-size:14px
 .rd{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:6px}
 .rd-snip{margin-bottom:14px}
 .rd-cap{font-size:13px;color:var(--muted);margin-bottom:4px}
-.rd-code{margin:0;user-select:text;cursor:text}
+.rd-code{user-select:text;cursor:text}
 .rd-code .rl{cursor:pointer;border-radius:2px}
-.rd-code .rl.on{background:rgba(255,212,121,.14)}
+.rd-code .rl.on{background:color-mix(in srgb,var(--hl) 30%,transparent)}
 .rd-code .rt{cursor:pointer;border-radius:2px;padding:0 .5px}
-.rd-code .rt:hover{background:rgba(255,255,255,.14);outline:1px solid rgba(255,212,121,.5)}
-.rd-code .rt.on{background:#ffd479;color:#1a1400}
-.rd-code .rk{color:#ff8fa3}.rd-code .rs{color:#a8e6a1}.rd-code .rf{color:#ffd479;font-weight:600}.rd-code .rp{color:#c9a7ff}.rd-code .rn{color:#8fd0ff}.rd-code .rc{opacity:.45}
-.rd-panel{position:sticky;top:calc(var(--toph,56px) + 64px);border:1.5px solid var(--ink);background:var(--sheet);padding:10px 14px;max-height:calc(100vh - var(--toph,56px) - 90px);overflow:auto;font-size:15px;line-height:1.6}
+.rd-code .rt:hover{outline:1.5px solid var(--hl-ink);outline-offset:-1px}
+.rd-code .rt.on{background:var(--hl);color:var(--hl-ink)}
+.rd-code .rk{color:var(--k);font-weight:600}.rd-code .rs{color:var(--s)}.rd-code .rf{color:var(--f);font-weight:700}.rd-code .rp{color:var(--p)}.rd-code .rn{color:var(--n)}.rd-code .rc{color:var(--c);font-style:italic}
+.rd-panel{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(400px,calc(100vw - 24px));max-height:min(56vh,520px);z-index:44;border:2px solid var(--ink);background:var(--sheet);box-shadow:6px 6px 0 var(--ink);display:flex;flex-direction:column;font-size:15px;line-height:1.6}
+.rd-panel[hidden]{display:none}
+.rd-ph{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 6px 14px;border-bottom:1.5px solid var(--ink)}
+.rd-body{overflow:auto;padding:10px 14px}
+.tbtn#rdtog.on{background:var(--hl);color:var(--hl-ink)}
+body.rd-on pre.code[data-rd]{outline:1.5px dashed var(--hl);outline-offset:2px}
 .rd-empty{color:var(--muted);margin:0}
 .rd-tok code{font-size:17px;background:var(--hl);color:var(--hl-ink);padding:1px 8px}
 .rd-tok p,.rd-line p{margin:6px 0 10px}
@@ -399,7 +404,7 @@ textarea.wr{width:100%;min-height:220px;font-family:var(--f-code);font-size:14px
 .kpu{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font-size:13px}
 .kpu b{color:var(--muted);font-weight:600;margin-right:2px}
 .kpu .xref{border:1.5px solid var(--accent);padding:1px 8px;text-decoration:none;font-family:var(--f-body);font-weight:500}
-@media (max-width:760px){.rd{grid-template-columns:1fr}.rd-panel{position:fixed;left:0;right:0;bottom:0;top:auto;max-height:42vh;z-index:25;border-width:2px 0 0;box-shadow:0 -4px 0 rgba(0,0,0,.08)}.rd-panel:has(.rd-empty){display:none}}
+@media (max-width:600px){.rd-panel{left:0;right:0;bottom:0;width:auto;max-height:46vh;border-width:2px 0 0;box-shadow:none}}
 
 /* 问答框 */
 .aibox{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100vw - 24px));height:min(620px,calc(100vh - var(--toph,56px) - 30px));z-index:45;background:var(--sheet);border:2px solid var(--ink);box-shadow:6px 6px 0 var(--ink);display:flex;flex-direction:column}
@@ -587,8 +592,15 @@ function cardShell(id, kind, kindTxt, title, src, inner) {
     '<span class="done-mark" aria-hidden="true">✓ 已掌握</span>' +
     '<div class="card-h"><span class="kind ' + kind + '">' + kindTxt + "</span>" + (title ? "<h3>" + title + "</h3>" : "") + (src ? '<span class="src">' + src + "</span>" : "") + "</div>" + inner + "</div>";
 }
+const RDB = [];
+function rdTag(html, b) {
+  if (!b.code || html.indexOf('<pre class="code">') < 0) return html;
+  const i = RDB.push({ code: plain(b.code), ex: b.ex }) - 1;
+  return html.replace('<pre class="code">', '<pre class="code" data-rd="' + i + '">');
+}
 function renderBlock(b, lv) {
-  const h = renderBlock0(b, lv);
+  let h = renderBlock0(b, lv);
+  if (KIND[b.t] && b.t !== "task") h = rdTag(h, b);
   return b.eg ? h.replace('<div class="card-h">', '<div class="card-h"><span class="kind e">例题</span><span class="src">' + b.eg + "</span>") : h;
 }
 function renderBlock0(b, lv) {
@@ -787,7 +799,7 @@ function renderTask(b, lv) {
     '<div class="ask">' + b.ask + "</div>" + kpChips(b) +
     (b.kao && !(b.kps && b.kps.length) ? '<div class="kao">' + b.kao.map(k => "<span>" + k + "</span>").join("") + "</div>" : "") +
     (b.steps ? '<div><b style="font-size:15px">思路拆成几步：</b><ol class="steps">' + b.steps.map(s => "<li>" + s + "</li>").join("") + "</ol></div>" : "") +
-    '<div class="tabs" role="tablist"><button class="tab on" data-m="learn">看讲解</button>' + (hasBlank ? '<button class="tab" data-m="fill">挖空填</button>' : "") + '<button class="tab" data-m="write">整段默写</button><button class="tab" data-m="read">点读</button></div>' +
+    '<div class="tabs" role="tablist"><button class="tab on" data-m="learn">看讲解</button>' + (hasBlank ? '<button class="tab" data-m="fill">挖空填</button>' : "") + '<button class="tab" data-m="write">整段默写</button></div>' +
     '<div class="pane"></div>' +
     (b.pit ? '<div class="pit" style="margin-top:12px"><span class="lab">红笔圈出来的坑</span><ul>' + b.pit.map(x => "<li>" + x + "</li>").join("") + "</ul></div>" : "");
   const html = cardShell(id, "t", "实训题", b.title, b.src || "", inner);
@@ -795,10 +807,9 @@ function renderTask(b, lv) {
     const card = document.getElementById(id), pane = $(".pane", card);
     function show(m) {
       $$(".tab", card).forEach(t => t.classList.toggle("on", t.dataset.m === m));
-      if (m === "read") {
-        pane.innerHTML = readerHTML([{ cap: "参考代码", code: plain(b.code), ex: b.ex }]);
-      } else if (m === "learn") {
-        pane.innerHTML = codeHTML(b.code, "learn") + outHTML(b, true) + tbT;
+      if (m === "learn") {
+        pane.innerHTML = rdTag(codeHTML(b.code, "learn"), b) + outHTML(b, true) + tbT;
+        if (RD.on) rdConvert(pane);
       } else if (m === "fill") {
         pane.innerHTML = codeHTML(b.code, "fill", id) +
           '<div class="row"><button class="sbtn pri" data-act="chk">检查</button><button class="sbtn" data-act="ans">看答案</button>' + (canRun ? '<button class="sbtn" data-act="runf">运行填好的程序</button>' : "") + '<span class="msg"></span></div><div class="runbox"></div>';
@@ -968,9 +979,9 @@ function openPlayer(btn) {
   if (box.innerHTML) { box.innerHTML = ""; btn.textContent = "▶ 逐步看它怎么运行"; return; }
   btn.textContent = "收起逐步运行";
   const s = T.tr.s, lines = T.code.split("\n");
-  box.innerHTML = '<div class="tp" tabindex="0"><div class="tp-bar"><button class="sbtn" data-p="first" aria-label="回到开头">⏮</button><button class="sbtn" data-p="prev">上一步</button><button class="sbtn pri" data-p="next">下一步</button><button class="sbtn" data-p="play">自动播放</button><span class="tp-n"></span></div>' +
-    '<p class="tp-cap" aria-live="polite"></p><div class="tp-main"><pre class="code tp-code">' + lines.map((l, i) => '<span class="l" data-n="' + (i + 1) + '">' + (hl(l) || " ") + "</span>").join("") + "</pre>" +
-    '<div class="tp-side"><div class="tp-vars"></div><div class="tp-out"><div class="out-t">输出</div><pre></pre></div></div></div></div>';
+  box.innerHTML = '<div class="tp" tabindex="0"><div class="tp-main"><pre class="code tp-code">' + lines.map((l, i) => '<span class="l" data-n="' + (i + 1) + '">' + (hl(l) || " ") + "</span>").join("") + "</pre>" +
+    '<div class="tp-side"><div class="tp-vars"></div><div class="tp-out"><div class="out-t">输出</div><pre></pre></div></div></div>' +
+    '<p class="tp-cap" aria-live="polite"></p><div class="tp-bar"><button class="sbtn" data-p="first" aria-label="回到开头">⏮</button><button class="sbtn" data-p="prev">上一步</button><button class="sbtn pri" data-p="next">下一步</button><button class="sbtn" data-p="play">自动播放</button><span class="tp-n"></span></div></div>';
   const tp = $(".tp", box); let k = 0, timer = null;
   const draw = () => {
     const cur = s[k], pre = k ? s[k - 1] : null;
@@ -1005,24 +1016,8 @@ function openPlayer(btn) {
 document.addEventListener("click", e => { const b = e.target.closest(".tpbtn"); if (b) openPlayer(b); });
 
 /* ---------- 点读笔：点代码里的符号或一行，右边出解释；拖选一段会补齐到完整的符号和行 ---------- */
-const READS = {};
 const DICT = D.dict || {};
 const KIND = { code: "例子", def: "语法格式", mem: "必背", quiz: "选择题", tf: "判断题", fill: "填空题", readout: "读程序写结果", task: "编程题" };
-function readSnips(blocks) {
-  const out = [];
-  const walk = bs => bs.forEach(b => {
-    if (b.t === "ext") { walk(b.blocks); return; }
-    if (!b.code || !KIND[b.t]) return;
-    const code = plain(b.code);
-    if (b.t === "code" && code.split("\n").length < 2) return;
-    const norm = code.replace(/\/\/.*$|\/\*.*?\*\/|#.*$/gm, "").replace(/\s+/g, "");
-    if (out.some(o => o.norm === norm)) return;
-    const head = b.t === "code" ? (b.cap ? dec(b.cap) : "例子") : b.t === "def" || b.t === "mem" ? KIND[b.t] : KIND[b.t] + "：" + dec(b.q || b.title || "");
-    out.push({ cap: (b.eg ? "例题 · " : "") + head.slice(0, 40), code, ex: b.ex, norm });
-  });
-  walk(blocks);
-  return out;
-}
 function kpChips(b) {
   if (!b.kps || !b.kps.length) return "";
   const links = b.kps.map(k => { const x = XREF[k]; return x ? '<a class="xref" href="#' + kpId(x.lv, x.b) + '">' + x.b.no + " " + esc(dec(x.b.title)) + "</a>" : ""; }).join("");
@@ -1094,19 +1089,43 @@ function rdLine(line, n) {
   html += esc(line.slice(last));
   return '<span class="rl" data-n="' + n + '">' + (html || " ") + "</span>";
 }
-function readerHTML(snips) {
-  return '<div class="rd"><div class="rd-left">' + snips.map((s, i) =>
-    '<div class="rd-snip" data-s="' + i + '"><div class="rd-cap">' + esc(s.cap) + '</div><pre class="code rd-code">' +
-    s.code.split("\n").map((l, j) => rdLine(l, j + 1)).join("") + "</pre></div>").join("") +
-    '</div><aside class="rd-panel" aria-live="polite"><p class="rd-empty">点代码看解释</p></aside></div>';
+const RD = { on: false };
+try { RD.on = localStorage.getItem("rd-on") === "1"; } catch (e) {}
+function rdConvert(root) {
+  $$("pre.code[data-rd]", root).forEach(pre => {
+    if (pre._orig != null) return;
+    pre._orig = pre.innerHTML;
+    pre.innerHTML = RDB[+pre.dataset.rd].code.split("\n").map((l, j) => rdLine(l, j + 1)).join("");
+    pre.classList.add("rd-code");
+    renumberComments(pre);
+  });
 }
-function rdSnip(el) { const rd = el.closest(".rd"), sn = el.closest(".rd-snip"); return { rd, sn, s: rdData(rd)[+sn.dataset.s] }; }
-function rdData(rd) {
-  const card = rd.closest(".card"), t = card && TASKS[card.id];
-  if (t) return [{ cap: "参考代码", code: plain(t.code), ex: t.ex }];
-  const kc = rd.closest(".kpc");
-  return kc && READS[kc.id] ? READS[kc.id] : [];
+function rdRestore(root) {
+  $$("pre.code[data-rd]", root).forEach(pre => {
+    if (pre._orig == null) return;
+    pre.innerHTML = pre._orig; pre._orig = null; pre.classList.remove("rd-code");
+  });
 }
+function rdPanel() {
+  let p = $("#rdpanel");
+  if (!p) {
+    p = document.createElement("aside"); p.id = "rdpanel"; p.className = "rd-panel"; p.hidden = true; p.setAttribute("aria-live", "polite");
+    p.innerHTML = '<div class="rd-ph"><b>点读</b><button class="sbtn" data-rdp="close" aria-label="关闭">×</button></div><div class="rd-body"></div>';
+    document.body.appendChild(p);
+    p.addEventListener("click", e => { if (e.target.dataset.rdp === "close") { p.hidden = true; $$(".rt.on, .rl.on").forEach(x => x.classList.remove("on")); } });
+  }
+  const ai = $("#aibox"); if (ai) ai.hidden = true;
+  p.hidden = false;
+  return $(".rd-body", p);
+}
+function setRead(on) {
+  RD.on = on;
+  try { localStorage.setItem("rd-on", on ? "1" : ""); } catch (e) {}
+  document.body.classList.toggle("rd-on", on);
+  const b = $("#rdtog"); if (b) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
+  if (on) rdConvert(document); else { rdRestore(document); const p = $("#rdpanel"); if (p) p.hidden = true; }
+}
+function rdSnip(el) { const pre = el.closest("pre.code[data-rd]"); return { pre, s: RDB[+pre.dataset.rd] }; }
 function dictEntry(key, txt, s) {
   if (key === "@ident") {
     const lines = s.code.split("\n"), re = new RegExp("\\b" + txt.replace(/\W/g, "") + "\\b");
@@ -1124,20 +1143,21 @@ function dictEntry(key, txt, s) {
 }
 function lineEx(s, n) { return s.ex && s.ex[n] ? esc(s.ex[n]) : ""; }
 function showToken(span) {
-  const { rd, sn, s } = rdSnip(span), line = span.closest(".rl"), n = +line.dataset.n;
-  $$(".rt.on, .rl.on", rd).forEach(e => e.classList.remove("on")); span.classList.add("on"); line.classList.add("on");
+  const { s } = rdSnip(span), line = span.closest(".rl"), n = +line.dataset.n;
+  $$(".rt.on, .rl.on").forEach(e => e.classList.remove("on")); span.classList.add("on"); line.classList.add("on");
   const de = dictEntry(span.dataset.k, span.textContent, s), le = lineEx(s, n);
-  $(".rd-panel", rd).innerHTML = '<div class="rd-tok"><code>' + esc(span.textContent) + "</code>" + (de ? "<p>" + de + "</p>" : "") + "</div>" +
+  rdPanel().innerHTML = '<div class="rd-tok"><code>' + esc(span.textContent) + "</code>" + (de ? "<p>" + de + "</p>" : "") + "</div>" +
     (le ? '<div class="rd-line"><b>第 ' + n + " 行</b><p>" + le + "</p></div>" : "") + '<button class="sbtn rd-ask">问这段</button>';
 }
-function showLines(rd, s, lines, toks) {
-  $$(".rt.on, .rl.on", rd).forEach(e => e.classList.remove("on"));
+function showLines(s, lines, toks) {
+  $$(".rt.on, .rl.on").forEach(e => e.classList.remove("on"));
   lines.forEach(l => l.classList.add("on")); toks.forEach(t => t.classList.add("on"));
   const rows = lines.slice(0, 12).map(l => { const n = +l.dataset.n, le = lineEx(s, n); return le ? '<div class="rd-line"><b>第 ' + n + " 行</b><p>" + le + "</p></div>" : ""; }).join("");
   const seen = new Set(), syms = [];
   toks.forEach(t => { const k = t.dataset.k; if (k[0] === "@" || seen.has(k) || !DICT[k]) return; seen.add(k); syms.push('<li><code>' + esc(t.textContent) + "</code>" + dictEntry(k, t.textContent, s) + "</li>"); });
-  $(".rd-panel", rd).innerHTML = (rows || "") + (syms.length ? '<ul class="rd-syms">' + syms.slice(0, 12).join("") + "</ul>" : "") || '<p class="rd-empty">这几行没有要解释的符号</p>';
-  $(".rd-panel", rd).insertAdjacentHTML("beforeend", '<button class="sbtn rd-ask">问这段</button>');
+  const body = rdPanel();
+  body.innerHTML = (rows || "") + (syms.length ? '<ul class="rd-syms">' + syms.slice(0, 12).join("") + "</ul>" : "") || '<p class="rd-empty">这几行没有要解释的符号</p>';
+  body.insertAdjacentHTML("beforeend", '<button class="sbtn rd-ask">问这段</button>');
 }
 document.addEventListener("mouseup", e => {
   const code = e.target.closest && e.target.closest(".rd-code"); if (!code) return;
@@ -1146,8 +1166,8 @@ document.addEventListener("mouseup", e => {
   if (!toks.length) return;
   const r = document.createRange(); r.setStartBefore(toks[0]); r.setEndAfter(toks[toks.length - 1]);
   sel.removeAllRanges(); sel.addRange(r);
-  const { rd, s } = rdSnip(code), lines = [...new Set(toks.map(t => t.closest(".rl")))];
-  if (toks.length === 1) showToken(toks[0]); else showLines(rd, s, lines, toks);
+  const { s } = rdSnip(code), lines = [...new Set(toks.map(t => t.closest(".rl")))];
+  if (toks.length === 1) showToken(toks[0]); else showLines(s, lines, toks);
 });
 document.addEventListener("click", e => {
   const code = e.target.closest(".rd-code"); if (!code) return;
@@ -1155,7 +1175,7 @@ document.addEventListener("click", e => {
   const t = e.target.closest(".rt");
   if (t) { showToken(t); return; }
   const l = e.target.closest(".rl"); if (!l) return;
-  const { rd, s } = rdSnip(code); showLines(rd, s, [l], $$(".rt", l));
+  const { s } = rdSnip(code); showLines(s, [l], $$(".rt", l));
 });
 
 /* ---------- 问答框：调用 SiliconFlow 回答问题。key 只存在本机浏览器 ---------- */
@@ -1214,6 +1234,7 @@ function chatOpen(ctx) {
     $(".ai-in", box).addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); chatSend(); } });
   }
   box.hidden = false;
+  const rp = $("#rdpanel"); if (rp) rp.hidden = true;
   if (!aiKey()) $(".ai-keyrow", box).hidden = false;
   const k = curKp();
   setCtx(ctx || (k ? { label: $(".kpno", k).textContent + " " + $("h3", k).textContent, text: "学生正在看知识点 " + $(".kpno", k).textContent + " " + $("h3", k).textContent + "。要点：" + $$(".kp-pts span", k).map(x => x.textContent).join("；") } : null));
@@ -1275,7 +1296,7 @@ async function chatSend() {
 document.addEventListener("click", e => {
   if (e.target.closest("#aifab")) { const b = $("#aibox"); if (b && !b.hidden) b.hidden = true; else chatOpen(); return; }
   const ask = e.target.closest(".rd-ask"); if (!ask) return;
-  const rd = ask.closest(".rd"), on = $$(".rl.on", rd);
+  const on = $$(".rl.on");
   const code = on.map(l => l.textContent.replace(/^\d+/, "")).join("\n").trim();
   chatOpen({ label: "选中的代码", text: "学生选中了这段代码：\n```\n" + code + "\n```" });
 });
@@ -1347,16 +1368,14 @@ function kpCard(lv, c) {
   const prac = c.egs.concat(c.prac).map(b => renderBlock(b, lv)).join("");
   const ids = allCards.slice(start).map(x => x.id), n = ids.length;
   kpCards.push({ id, ids });
-  const snips = readSnips(c.learn.concat(c.egs, c.prac));
-  if (snips.length) READS[id] = snips;
   const tabs = n ? '<div class="ftabs" role="tablist"><button class="ft on" role="tab" aria-selected="true" data-flip="learn">讲解</button>' +
     '<button class="ft" role="tab" aria-selected="false" data-flip="prac">练习 <span class="fcnt">0/' + n + "</span></button>" +
-    (snips.length ? '<button class="ft" role="tab" aria-selected="false" data-flip="read">点读</button>' : "") + "</div>" : "";
+    "</div>" : "";
   return '<article class="kpc" id="' + id + '" data-f="learn"><header class="kpc-h"><span class="kpno">' + c.kp.no + "</span><h3>" + c.kp.title + "</h3>" + tabs + "</header>" +
     '<div class="kpc-in"><div class="face f-learn">' + (c.kp.pts && c.kp.pts.length ? '<div class="kp-pts"><b>要点</b>' + c.kp.pts.map(p => "<span>" + p + "</span>").join("") + "</div>" : "") + learn +
     (n ? '<div class="flipnext"><button class="sbtn pri" data-flip="prac">做练习（' + n + " 题）</button></div>" : "") + "</div>" +
     (n ? '<div class="face f-prac" hidden>' + prac + '<div class="flipnext"><button class="sbtn" data-flip="learn">回到讲解</button></div></div>' : "") +
-    (snips.length ? '<div class="face f-read" hidden></div>' : "") + "</div></article>";
+    "</div></article>";
 }
 function flip(card, f, instant) {
   if (!card || card.dataset.f === f) return;
@@ -1364,7 +1383,6 @@ function flip(card, f, instant) {
   const swap = () => {
     card.dataset.f = f;
     $$(".face", card).forEach(el => { el.hidden = !el.classList.contains("f-" + f); });
-    if (f === "read") { const rf = $(".f-read", card); if (!rf.firstChild) rf.innerHTML = readerHTML(READS[card.id]); }
     $$(".ft", card).forEach(t => { const on = t.dataset.flip === f; t.classList.toggle("on", on); t.setAttribute("aria-selected", String(on)); });
     if (card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: "start" });
   };
@@ -1422,7 +1440,7 @@ function linkRefs(root) {
 }
 /* 代码注释里的旧编号也换成新编号（不加链接） */
 function renumberComments(root) {
-  $$(".tk-c", root).forEach(el => {
+  $$(".tk-c, .rc", root).forEach(el => {
     if (!/\d\.\d/.test(el.textContent)) return;
     el.textContent = el.textContent.replace(REF_RE, (m, pre, a, b) => { const x = XREF[a + "." + b]; return x ? pre + x.b.no : m; });
   });
@@ -1433,7 +1451,7 @@ function build() {
     '<div class="xp"><span class="xp-txt" id="rk"></span><div class="xp-bar" aria-hidden="true"><i id="xpb"></i></div></div>' +
     '<button class="tbtn" id="rand" title="随机跳到一张还没做的卡">随机来一张</button>' +
     '<button class="tbtn timer" id="tm" title="15 分钟专注，到点就休息">专注 15:00</button>' +
-    '<button class="tbtn" id="wb">错题本 <span id="wn">0</span></button><button class="tbtn" id="aifab">问答</button></header>';
+    '<button class="tbtn" id="wb">错题本 <span id="wn">0</span></button><button class="tbtn" id="rdtog" aria-pressed="false">点读</button><button class="tbtn" id="aifab">问答</button></header>';
   const side = '<nav class="side" id="side" aria-label="目录"><div class="side-h"><a href="#plan">学习路线</a><button class="sbtn" id="sclose">收起目录</button></div>' +
     G.map(g => '<div class="sg">' + (g.name ? '<h4 class="sc-' + g.key + '">' + g.name + "</h4>" : "") + g.lvs.map(l =>
       '<div class="sl" data-lv="' + l.id + '"><div class="slh">' +
@@ -1455,6 +1473,8 @@ function build() {
   handlers.forEach(f => f());
   linkRefs($("main"));
   renumberComments($("main"));
+  if (RD.on) setRead(true);
+  $("#rdtog").addEventListener("click", () => setRead(!RD.on));
   foldLong();
   document.addEventListener("click", e => {
     const t = e.target.closest(".mmopen"); if (t) { openTree(t.dataset.lv); return; }
