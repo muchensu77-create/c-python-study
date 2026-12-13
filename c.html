@@ -975,6 +975,8 @@ function renderTask(b, lv) {
         const box = $(".cmpbox", pane);
         if (!toggleAns(t, "对答案")) { cmpShow(pane); box.innerHTML = ""; return; }
         cmpShow(pane, codeHTML(plain(b.code), "write"));
+        const rb = $('[data-act="run"]', pane);
+        if (rb && $(".wsrc", pane).value.trim()) rb.click();
         box.innerHTML =
           '<div class="row"><button class="sbtn pri" data-act="selfok">写对了</button><button class="sbtn" data-act="selfno">有错，加入错题本</button></div>';
       }
