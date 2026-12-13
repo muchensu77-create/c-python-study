@@ -620,11 +620,67 @@ function fitBi(inp) {
   inp.style.width = "max(" + inp.dataset.w + ", " + Math.ceil(mctx.measureText(inp.value).width + 14) + "px)";
 }
 function fitTa(ta) { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 4 + "px"; }
+/* 默写框的自动缩进：回车保持上一行缩进，{ 或 : 后多缩一级，} 自动退一级，Shift+Tab 退缩进，退格一次删一级 */
+const IND = "    ";
+function taPut(ta, s, from, to) {
+  ta.focus(); ta.setSelectionRange(from, to);
+  if (!document.execCommand || !document.execCommand("insertText", false, s)) ta.setRangeText(s, from, to, "end");
+}
+function autoIndent(e) {
+  const ta = e.target;
+  if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
+  const v = ta.value, a = ta.selectionStart, z = ta.selectionEnd;
+  const ls = v.lastIndexOf("\n", a - 1) + 1, before = v.slice(ls, a), lead = before.match(/^[ \t]*/)[0];
+  if (e.key === "Tab") {
+    e.preventDefault();
+    if (e.shiftKey || v.slice(a, z).includes("\n")) {
+      const le = v.indexOf("\n", z - (z > a && v[z - 1] === "\n" ? 1 : 0)), end = le < 0 ? v.length : le;
+      const blk = v.slice(ls, end);
+      const nb = blk.split("\n").map(l => e.shiftKey ? l.replace(/^( {1,4}|\t)/, "") : IND + l).join("\n");
+      taPut(ta, nb, ls, end); ta.setSelectionRange(ls, ls + nb.length);
+    } else taPut(ta, IND.slice((before.length) % 4), a, z);
+  } else if (e.key === "Backspace" && a === z && before.length && /^ +$/.test(before)) {
+    e.preventDefault(); taPut(ta, "", ls + Math.floor((before.length - 1) / 4) * 4, a);
+  } else return;
+  fitTa(ta);
+}
+/* 编程题挖空：少写 \n、多写结尾分号也算对 */
+const normB = x => norm(x).replace(/\\n/g, "").replace(/;+$/, "");
+const bOk = inp => !!inp.value.trim() && inp.dataset.a.split("¦").some(a => norm(inp.value) === norm(a) || normB(inp.value) === normB(a));
+/* 运行结果宽松比对：1 一模一样；2 只差空格换行、全角半角标点；3 数字全对、文字写法不同 */
+const looseOut = o => String(o).replace(/：/g, ":").replace(/，/g, ",").replace(/；/g, ";").replace(/（/g, "(").replace(/）/g, ")").replace(/\s+/g, "");
+const numsOf = o => (String(o).match(/-?\d+(\.\d+)?/g) || []).join(" ");
+function outMatch(mine, ref) {
+  if (normOut(mine) === normOut(ref)) return 1;
+  if (looseOut(mine) === looseOut(ref)) return 2;
+  const n = numsOf(ref);
+  if (n && numsOf(mine) === n && /[^\d\s.\-]/.test(String(ref))) return 3;
+  return 0;
+}
 document.addEventListener("input", e => {
   const t = e.target;
   if (t.classList.contains("bi")) { t.classList.remove("ok", "no"); fitBi(t); }
-  else if (t.classList.contains("wr")) fitTa(t);
+  else if (t.classList.contains("wr")) { if (t.classList.contains("wsrc")) indentOnInput(t, e); fitTa(t); }
 });
+/* 换行、} 放在输入事件里处理，输入法和手机键盘也能触发 */
+function indentOnInput(ta, e) {
+  const v = ta.value, a = ta.selectionStart;
+  if (a !== ta.selectionEnd) return;
+  if (e.inputType === "insertLineBreak" || e.inputType === "insertParagraph" || (e.inputType === "insertText" && e.data === null && v[a - 1] === "\n")) {
+    if (v[a - 1] !== "\n") return;
+    const ps = v.lastIndexOf("\n", a - 2) + 1, prev = v.slice(ps, a - 1), lead = prev.match(/^[ \t]*/)[0], t = prev.replace(/\s+$/, "");
+    let ind = lead;
+    if (/\{$/.test(t) || (LANG === "py" && /:$/.test(t))) ind += IND;
+    else if (LANG === "py" && /^\s*(return|break|continue|pass|raise)\b/.test(prev)) ind = ind.slice(0, Math.max(0, ind.length - 4));
+    const after = v.slice(a).match(/^[ \t]*/)[0];
+    if (/\{$/.test(t) && v.slice(a + after.length, a + after.length + 1) === "}") {
+      taPut(ta, ind + "\n" + lead, a, a + after.length); const p = a + ind.length; ta.setSelectionRange(p, p);
+    } else if (ind) taPut(ta, ind, a, a + after.length);
+  } else if (e.data === "}" ) {
+    const ls = v.lastIndexOf("\n", a - 2) + 1, before = v.slice(ls, a - 1);
+    if (/^[ \t]+$/.test(before)) taPut(ta, before.slice(0, Math.max(0, before.length - 4)) + "}", ls, a);
+  }
+}
 /* 左右对比：左边是自己写的（原来的输入框不动，还能接着改），右边放答案 */
 const cmpW = inner => '<div class="cmpw"><div class="cl"><div class="plab cmp-l">你写的</div>' + inner + '</div><div class="cr"></div></div>';
 function cmpShow(root, html, label) {
@@ -748,8 +804,8 @@ function renderReadout(b, lv) {
     card.addEventListener("click", e => {
       const act = e.target.dataset && e.target.dataset.act; if (!act) return;
       if (act === "rchk") {
-        const ok = normOut($("textarea", card).value) === normOut(plainOut(b.out));
-        if (ok) { msg.className = "msg good"; msg.textContent = "正确"; show(); const sb = $('[data-act="rans"]', card); if (sb.dataset.on !== "1") toggleAns(sb); award(id, 15, e.target); }
+        const m = outMatch($("textarea", card).value, plainOut(b.out)), ok = m === 1 || m === 2;
+        if (ok) { msg.className = "msg good"; msg.textContent = m === 1 ? "正确" : "正确（换行、空格和答案不同）"; show(); const sb = $('[data-act="rans"]', card); if (sb.dataset.on !== "1") toggleAns(sb); award(id, 15, e.target); }
         else { msg.className = "msg bad"; msg.textContent = "和运行结果不一致"; miss(id, qtext(b)); }
       }
       if (act === "rans") { if (toggleAns(e.target)) show(); else { cmpShow(card); box.innerHTML = ""; } msg.textContent = ""; }
@@ -886,13 +942,24 @@ function renderTask(b, lv) {
       const msg = $(".msg", pane) || document.createElement("span");
       if (act === "chk") {
         const ins = $$("input.bi", pane); let bad = 0;
-        ins.forEach(inp => { const ok = inp.dataset.a.split("¦").some(a => norm(inp.value) === norm(a)); inp.classList.toggle("ok", ok); inp.classList.toggle("no", !ok); if (!ok) bad++; });
+        ins.forEach(inp => { const ok = bOk(inp); inp.classList.toggle("ok", ok); inp.classList.toggle("no", !ok); if (!ok) bad++; });
+        const fail = () => { msg.className = "msg bad"; msg.textContent = bad + " 处不对"; miss(id, dec(b.title)); };
         if (!bad) { msg.className = "msg good"; msg.textContent = "全部正确"; award(id, 20, t); }
-        else { msg.className = "msg bad"; msg.textContent = bad + " 处不对"; miss(id, dec(b.title)); }
+        else if (canRun && ins.every(x => x.value.trim())) {
+          /* 写法和答案不同：把填好的程序跑一遍，结果对也算对 */
+          let i = 0; const src = b.code.replace(/⟦([^⟧]*)⟧/g, () => (ins[i++] || {}).value || "");
+          msg.className = "msg"; msg.textContent = "运行中……"; t.disabled = true;
+          runCode(src, (b.stdin || []).join("\n") + "\n").then(r => {
+            if (!r.err && outMatch(r.out, plainOut(b.out)) === 1) {
+              ins.forEach(x => { x.classList.add("ok"); x.classList.remove("no"); });
+              msg.className = "msg good"; msg.textContent = "全部正确（" + bad + " 处写法和答案不同，运行结果一样）"; award(id, 20, t);
+            } else fail();
+          }).catch(fail).finally(() => { t.disabled = false; });
+        } else fail();
       }
       if (act === "ans") {
         cmpShow(pane, toggleAns(t) ? codeHTML(b.code, "write") : "");
-        if (t.dataset.on === "1") $$("input.bi", pane).forEach(inp => { if (!inp.value.trim()) return; const ok = inp.dataset.a.split("¦").some(a => norm(inp.value) === norm(a)); inp.classList.toggle("ok", ok); inp.classList.toggle("no", !ok); });
+        if (t.dataset.on === "1") $$("input.bi", pane).forEach(inp => { if (!inp.value.trim()) return; const ok = bOk(inp); inp.classList.toggle("ok", ok); inp.classList.toggle("no", !ok); });
         msg.className = "msg"; msg.textContent = "";
       }
       if (act === "run") {
@@ -915,7 +982,7 @@ function renderTask(b, lv) {
       if (act === "selfno") { miss(id, dec(b.title)); toast("已加入错题本"); }
     });
     card.addEventListener("keydown", e => {
-      if (e.key === "Tab" && e.target.classList.contains("wsrc")) { e.preventDefault(); const ta = e.target, a = ta.selectionStart; ta.setRangeText("    ", a, ta.selectionEnd, "end"); fitTa(ta); return; }
+      if (e.target.classList.contains("wsrc")) { autoIndent(e); return; }
     });
     card.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.classList.contains("bi")) { const btn = $('[data-act="chk"]', card); btn && btn.click(); } });
     show("learn");
@@ -936,7 +1003,14 @@ function loadEngine() {
   return engineP;
 }
 /* C：在后台线程里跑 PicoC，死循环 6 秒后强行停掉；建不了后台线程时直接在页面里跑 */
-const prepC = c => c.replace(/\bconst\s+/g, "");
+/* PicoC 程序结束时会丢掉最后一行没换行的输出：把 main 改名，外面套一层，结束时补一个换行，结果里再去掉 */
+const prepC = c => {
+  c = c.replace(/\bconst\s+/g, "");
+  const m = c.match(/\b(int|void)\s+main\s*\(/);
+  if (!m) return c;
+  return c.replace(m[0], m[1] + " __um(") + "\n" + (m[1] === "void" ? 'int main() { __um(); printf("\\n"); return 0; }' : 'int main() { int __r = __um(); printf("\\n"); return __r; }') + "\n";
+};
+const dropNL = r => (r.err ? r : { out: String(r.out).replace(/\n$/, "") });
 function runCWorker(code, input) {
   return new Promise((res, rej) => {
     let w;
@@ -960,12 +1034,12 @@ async function runCode(code, input) {
   if (LANG === "c") {
     const src = prepC(code);
     if (workerOK) {
-      try { const r = await runCWorker(src, input); return r.err ? r : splitCErr(r.out); }
+      try { const r = await runCWorker(src, input); return r.err ? r : dropNL(splitCErr(r.out)); }
       catch (e) { workerOK = false; }
     }
     const P = await loadEngine();
     const r = await P.RunWithInput(src, input);
-    return splitCErr(r.stdout || "");
+    return dropNL(splitCErr(r.stdout || ""));
   }
   const eng = await loadEngine();
   let out = ""; const lines = input.replace(/\n$/, "").split("\n"); const td = new TextDecoder();
@@ -987,9 +1061,11 @@ function runUI(b, id, code, input, box, btn) {
     if (r.err) h += '<div class="why bad"><b>运行出错：</b><code>' + esc(r.err) + "</code>" + (LANG === "c" ? '<br><span class="cap">网页里的 C 解释器（PicoC）不支持少数写法，比如结构体数组用花括号初始化。报错时以 Dev-C++ 的结果为准。</span>' : "") + "</div>";
     const same = normOut(input) === normOut((b.stdin || []).join("\n"));
     if (b.out != null && same && !r.err) {
-      if (normOut(r.out) === normOut(plainOut(b.out))) { h += '<div class="why good"><b>输出和参考程序完全一致。</b></div>'; award(id, 30, btn); }
-      else { h += '<div class="why bad"><b>输出和参考程序不一样。</b>空格和空行不算差别。</div>';
-        h = h.replace('<div class="out">', '<div class="cmp"><div class="out">').replace("</pre></div>", '</pre></div><div class="out"><div class="out-t">参考程序的输出</div><pre>' + esc(plainOut(b.out)) + "</pre></div></div>"); miss(id, dec(b.title)); }
+      const m = outMatch(r.out, plainOut(b.out));
+      const ref = () => { h = h.replace('<div class="out">', '<div class="cmp"><div class="out">').replace("</pre></div>", '</pre></div><div class="out"><div class="out-t">参考程序的输出</div><pre>' + esc(plainOut(b.out)) + "</pre></div></div>"); };
+      if (m === 1) { h += '<div class="why good"><b>结果正确</b></div>'; award(id, 30, btn); }
+      else if (m) { ref(); h += '<div class="why good"><b>结果正确</b>（' + (m === 2 ? "空格、换行和参考程序不同" : "数字都对，文字和参考程序不同") + "）</div>"; award(id, 30, btn); }
+      else { ref(); h += '<div class="why bad"><b>输出和参考程序不一样</b></div><div class="row"><button class="sbtn" data-act="selfok">我的也对</button><button class="sbtn" data-act="selfno">加入错题本</button></div>'; }
     }
     box.innerHTML = h;
   }).catch(() => { box.innerHTML = '<div class="why bad">' + RUNNER[LANG].name + "下载失败，检查网络后再点一次运行。</div>"; })
